@@ -393,7 +393,23 @@ dialog::backdrop{background:#1a141f73}
 .rank-panel{border-color:color-mix(in srgb,var(--glow) 45%,transparent);background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--glow) 24%,#fff),transparent 62%),#fff}
 .rank-panel strong{color:var(--ink)}.rank-panel small{color:var(--dim)}
 
-/* ---- rarity chips & holo ---- */
+.binder .role-title{margin:0 0 8px;font-size:10.5px;font-weight:400;letter-spacing:.16em;color:var(--dim)}
+.role-filter{display:flex;gap:7px;margin:0 0 16px;padding:1px 18px 4px 1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 26px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 26px),transparent)}
+.role-filter::-webkit-scrollbar{display:none}
+.role-filter button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 12px;border-radius:14px;border:1px solid #221b2514;background:#fff;color:var(--dim);font-size:11.5px;letter-spacing:.06em;box-shadow:0 1px 3px #0000000f;transition:background .25s,color .25s,border-color .25s}
+.role-filter button b{font-size:10px;font-weight:750;color:#8a7a86;font-variant-numeric:tabular-nums}
+.role-filter button[aria-pressed=true]{background:#221b25;border-color:#221b25;color:#fff}
+.role-filter button[aria-pressed=true] b{color:#ffffffa8}
+.binder-meta .binder-job{font-size:10px;letter-spacing:.06em;color:#6d5f6b}
+/* ---- binder: name search ---- */
+.binder-search{position:relative;display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;margin:0 0 13px;border-radius:17px;background:#fff;border:1px solid #221b2514;box-shadow:0 1px 3px #0000000f;color:#93848f;transition:border-color .25s,box-shadow .25s,color .25s}
+.binder-search:focus-within{border-color:#221b2540;box-shadow:0 1px 3px #0000000f,0 0 0 3px #221b250d;color:#5c4f58}
+.binder-search>svg{width:14px;height:14px;flex:0 0 auto}
+.binder-search input{flex:1 1 auto;min-width:0;height:100%;border:0;outline:0;background:transparent;font:inherit;font-size:13px;letter-spacing:.02em;color:#221b25;padding:0;-webkit-appearance:none}
+.binder-search input::placeholder{color:#ad9fa8;letter-spacing:.06em}
+.binder-search-clear{flex:0 0 auto;width:19px;height:19px;padding:0;border:0;border-radius:50%;background:#221b251a;color:#5c4f58;display:grid;place-items:center;cursor:pointer}
+.binder-search-clear svg{width:11px;height:11px}
+.binder-search-clear[hidden]{display:none}/* ---- rarity chips & holo ---- */
 .rarity.UR,.ability-tag.UR b{color:#fff;text-shadow:0 1px 1.5px #00000080;background:var(--holo) 0 0/200% 100%;animation:holo-slide 2.6s linear infinite}
 .life .rare-life.UR dd,.radar-label.UR b,.rank-panel.UR strong{background:linear-gradient(110deg,#e11d74,#e07a00,#0f9d6e,#2563eb,#8b3df0,#e11d74) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:holo-slide 2.6s linear infinite}
 .life-line.UR i{background:var(--holo) 0 0/200% 100%;animation:holo-slide 2.6s linear infinite}
@@ -1385,7 +1401,14 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
   <section class="binder" id="binderView" hidden aria-labelledby="binderTitle">
     <h2 id="binderTitle">图鉴</h2><p id="binderCount"></p>
     <div class="binder-tabs"><button id="allTab" aria-pressed="true">全部</button><button id="favoritesTab" aria-pressed="false">已收藏</button></div>
+    <div class="binder-search" id="binderSearch">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.3 10.3 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <input id="binderSearchInput" type="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="搜索名字" placeholder="搜索名字">
+      <button type="button" class="binder-search-clear" id="binderSearchClear" aria-label="清除搜索" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    </div>
     <div class="tier-filter" id="tierFilter"></div>
+    <p class="role-title" id="roleTitle" hidden>职业分类</p>
+    <div class="role-filter" id="roleFilter" role="group" aria-label="职业分类" hidden></div>
     <div id="binderList" class="binder-list"></div>
     <nav class="pager" id="binderPager" hidden aria-label="翻页"></nav>
   </section>
@@ -11912,11 +11935,28 @@ function cardGrade({tier,score},key=''){
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView'),multi:byId('multiView')};
 const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=byId('cardStage'),dialog=byId('dialog'),packWrap=byId('packWrap');
-let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderPage=0,returnFocus=null;
+let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderRole=null,binderQuery='',binderPage=0,returnFocus=null;
 const BINDER_PAGE=20;
 const tierFilter=byId('tierFilter'),tierOfKey=new Map();
 tierFilter.innerHTML=RARITIES.map((rarity,tier)=>`<button type="button" class="rarity ${rarity.key}" data-tier="${tier}" aria-pressed="false">${rarity.key}</button>`).join('');
-function keyTier(key){
+const roleOfKey=new Map();
+function keyRole(key){
+  if(!roleOfKey.has(key)){
+    let role='';
+    try{role=loadCollectedPerson(key).role||'';}catch(e){role='';}
+    roleOfKey.set(key,role);
+  }
+  return roleOfKey.get(key);
+}
+const nameOfKey=new Map();
+function keyName(key){
+  if(!nameOfKey.has(key)){
+    let name='';
+    try{name=nameOf(loadCollectedPerson(key))||'';}catch(e){name='';}
+    nameOfKey.set(key,name);
+  }
+  return nameOfKey.get(key);
+}function keyTier(key){
   if(!tierOfKey.has(key))tierOfKey.set(key,loadCollectedPerson(key).tier);
   return tierOfKey.get(key);
 }
@@ -12636,20 +12676,41 @@ function finishPack(){
 function updateBinderCount(){
   byId('binderCount').textContent=`已收录 ${number(save.keys.length)} 张卡 · ${number(save.favorites.length)} 张已收藏`;
 }
-function renderBinder(){
+function binderRoleCounts(keys){
+  const counts=new Map();
+  for(const key of keys){const role=keyRole(key);counts.set(role,(counts.get(role)||0)+1);}
+  return counts;
+}
+function renderRoleFilter(baseKeys){
+  const holder=byId('roleFilter'),title=byId('roleTitle');
+  const counts=binderRoleCounts(baseKeys);
+  if(binderRole!==null&&!counts.has(binderRole))binderRole=null;
+  const roles=[...counts.keys()].filter(Boolean).sort((a,b)=>counts.get(b)-counts.get(a)||(a<b?-1:a>b?1:0));
+  const on=roles.length>1;
+  title.hidden=!on;holder.hidden=!on;
+  if(!on){holder.innerHTML='';binderRole=null;return;}
+  holder.innerHTML=`<button type="button" data-role="*" aria-pressed="${binderRole===null}">${safe(tr('全部'))}<b>${number(baseKeys.length)}</b></button>`+
+    roles.map(role=>`<button type="button" data-role="${safe(role)}" aria-pressed="${role===binderRole}">${safe(role)}<b>${number(counts.get(role))}</b></button>`).join('');
+}function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
   let keys=binderFilter?save.keys.filter(key=>favored.has(key)):save.keys;
   if(binderTier!==null)keys=keys.filter(key=>keyTier(key)===binderTier);
   tierFilter.classList.toggle('active',binderTier!==null);
   tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===binderTier)));
-  byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
+  renderRoleFilter(keys);
+  if(binderRole!==null)keys=keys.filter(key=>keyRole(key)===binderRole);
+  const query=binderQuery.trim().toLowerCase().replace(/\s+/g,'');
+  if(query)keys=keys.filter(key=>keyName(key).toLowerCase().replace(/\s+/g,'').includes(query));  byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
   byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
   updateBinderCount();
-  const pages=Math.max(1,Math.ceil(keys.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
+  if(query)byId('binderCount').textContent=`${number(keys.length)} / ${number(save.keys.length)}`;  const pages=Math.max(1,Math.ceil(keys.length/BINDER_PAGE));binderPage=Math.min(binderPage,pages-1);
   const pager=byId('binderPager');pager.hidden=pages<=1;
   pager.innerHTML=`<button type="button" data-page="-1" aria-label="上一页" ${binderPage?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span><b>${binderPage+1}</b> / ${pages}</span><button type="button" data-page="1" aria-label="下一页" ${binderPage<pages-1?'':'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-  if(keys.length===0){
+  if(query&&keys.length===0){
+    list.innerHTML=`<p class="empty">没有匹配的档案</p>`;
+    return;
+  }  if(keys.length===0){
     list.innerHTML=`<p class="empty">${binderFilter?'暂无收藏':'暂无卡片'}</p>`;
     return;
   }
@@ -12660,7 +12721,7 @@ function renderBinder(){
     return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${safe(p.place)} · ${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</small></span>
+        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong>${p.role?`<small class="binder-job">${safe(p.role)}</small>`:''}<small>${safe(p.place)} · ${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</small></span>
       </button>
       <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
       <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
@@ -12846,7 +12907,46 @@ tierFilter.addEventListener('click',event=>{
   sfx('tick');binderTier=binderTier===tier?null:tier;binderPage=0;renderBinder();
 });
 byId('binderPager').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(!b||b.disabled)return;sfx('tick');binderPage+=Number(b.dataset.page);renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;});
-byId('binderList').addEventListener('click',event=>{
+byId('roleFilter').addEventListener('click',event=>{
+  const button=event.target.closest('[data-role]');
+  if(!button)return;
+  const role=button.dataset.role;
+  sfx('tick');binderRole=role==='*'?null:(binderRole===role?null:role);
+  binderPage=0;renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
+});
+byId('roleFilter').addEventListener('wheel',event=>{
+  const strip=event.currentTarget;
+  if(Math.abs(event.deltaY)<=Math.abs(event.deltaX)||strip.scrollWidth<=strip.clientWidth)return;
+  strip.scrollLeft+=event.deltaY;
+  event.preventDefault();
+},{passive:false});
+let binderSearchTimer=0;
+const commitBinderQuery=value=>{
+  binderQuery=value;
+  binderPage=0;
+  byId('binderSearchClear').hidden=!value;
+  renderBinder();
+};
+byId('binderSearchInput').addEventListener('input',event=>{
+  const value=event.currentTarget.value;
+  clearTimeout(binderSearchTimer);
+  binderSearchTimer=setTimeout(()=>commitBinderQuery(value),130);
+});
+byId('binderSearchInput').addEventListener('keydown',event=>{
+  const input=event.currentTarget;
+  if(event.key==='Enter'){
+    event.preventDefault();clearTimeout(binderSearchTimer);commitBinderQuery(input.value);mainViewport.scrollTop=0;tabScroll.binder=0;
+  }else if(event.key==='Escape'){
+    event.preventDefault();clearTimeout(binderSearchTimer);input.value='';commitBinderQuery('');
+  }
+});
+byId('binderSearchClear').addEventListener('click',()=>{
+  clearTimeout(binderSearchTimer);
+  const input=byId('binderSearchInput');
+  input.value='';
+  commitBinderQuery('');
+  input.focus();
+});byId('binderList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-favorite]');
   if(favorite){
     const active=toggleFavorite(favorite.dataset.favorite,favorite);
@@ -14228,6 +14328,11 @@ function fitDock(){
 document.addEventListener('langchange',()=>requestAnimationFrame(fitDock));
 addEventListener('resize',fitDock);
 for(const [code,label] of Object.entries({en:'Home',ja:'ホーム',ko:'홈',es:'Inicio',pt:'Início',fr:'Accueil',de:'Start',it:'Home',ru:'Главная',ar:'الرئيسية',hi:'होम',id:'Beranda',tr:'Ana sayfa',vi:'Trang chủ',th:'หน้าหลัก'}))I18N[code].words['主页']=label;
+// words for the collection's job filter
+for(const [code,label] of Object.entries({en:'Jobs',ja:'職業分類',ko:'직업 분류',es:'Oficios',pt:'Profissões',fr:'Métiers',de:'Berufe',it:'Mestieri',ru:'Профессии',ar:'المهن',hi:'पेशे',id:'Profesi',tr:'Meslekler',vi:'Nghề nghiệp',th:'อาชีพ'}))I18N[code].words['职业分类']=label;
+// words for the collection's name search
+for(const [code,label] of Object.entries({en:'Search names',ja:'名前を検索',ko:'이름 검색',es:'Buscar nombres',pt:'Buscar nomes',fr:'Rechercher un nom',de:'Namen suchen',it:'Cerca nomi',ru:'Поиск по имени',ar:'ابحث عن الأسماء',hi:'नाम खोजें',id:'Cari nama',tr:'İsim ara',vi:'Tìm tên',th:'ค้นหาชื่อ'}))I18N[code].words['搜索名字']=label;
+for(const [code,label] of Object.entries({en:'No matching archive',ja:'一致する記録はありません',ko:'일치하는 기록 없음',es:'Sin archivos coincidentes',pt:'Nenhum registro correspondente',fr:'Aucune archive correspondante',de:'Kein passender Eintrag',it:'Nessun documento corrispondente',ru:'Совпадений нет',ar:'لا توجد سجلات مطابقة',hi:'कोई मेल खाता रिकॉर्ड नहीं',id:'Tidak ada arsip cocok',tr:'Eşleşen kayıt yok',vi:'Không có hồ sơ phù hợp',th:'ไม่พบข้อมูลที่ตรงกัน'}))I18N[code].words['没有匹配的档案']=label;
 for(const [locale,[title,...wishes]] of Object.entries({"en":["Investor","I want to save a little more and buy a few more shares.","I want to find a company I’d still be happy to own in ten years.","I hope my children use the shares I leave behind to help people who truly need it."],"zh-Hant":["投資家","想再攢一點錢，多買幾股。","想找到一家過十年我還願意持有的公司。","希望孩子們把我留下的股票，用在真正需要的人身上。"],"ja":["投資家","もう少しお金を貯めて、株をあと何株か買いたい。","十年後も持ち続けたいと思える会社を見つけたい。","私が残す株を、子どもたちが本当に必要としている人のために役立ててほしい。"],"ko":["투자자","돈을 조금 더 모아 주식을 몇 주 더 사고 싶다.","10년 뒤에도 계속 보유하고 싶은 회사를 찾고 싶다.","내가 남긴 주식을 아이들이 정말 도움이 필요한 사람들을 위해 써 주면 좋겠다."],"es":["Inversor","Quiero ahorrar un poco más y comprar unas cuantas acciones más.","Quiero encontrar una empresa cuyas acciones aún quiera conservar dentro de diez años.","Espero que mis hijos usen las acciones que les dejo para ayudar a quienes de verdad lo necesitan."],"pt":["Investidor","Quero poupar um pouco mais e comprar mais algumas ações.","Quero encontrar uma empresa cujas ações eu ainda queira manter daqui a dez anos.","Espero que meus filhos usem as ações que deixo para ajudar quem realmente precisa."],"fr":["Investisseur","Je veux économiser un peu plus pour acheter quelques actions de plus.","Je veux trouver une entreprise dont je voudrais encore garder les actions dans dix ans.","J’espère que mes enfants utiliseront les actions que je laisse pour aider ceux qui en ont vraiment besoin."],"de":["Investor","Ich möchte noch etwas sparen und ein paar weitere Aktien kaufen.","Ich möchte ein Unternehmen finden, dessen Aktien ich auch in zehn Jahren noch halten will.","Ich hoffe, meine Kinder nutzen die Aktien, die ich hinterlasse, um Menschen zu helfen, die es wirklich brauchen."],"it":["Investitore","Voglio risparmiare un po’ di più e comprare qualche altra azione.","Voglio trovare un’azienda di cui vorrei ancora possedere le azioni tra dieci anni.","Spero che i miei figli usino le azioni che lascio per aiutare chi ne ha davvero bisogno."],"ru":["Инвестор","Хочу накопить ещё немного и купить ещё несколько акций.","Хочу найти компанию, акциями которой буду рад владеть и через десять лет.","Надеюсь, дети используют оставленные мной акции, чтобы помочь тем, кто действительно в этом нуждается."],"ar":["مستثمر","أريد أن أدّخر المزيد قليلًا وأشتري بضعة أسهم أخرى.","أريد أن أجد شركة يسعدني الاحتفاظ بأسهمها بعد عشر سنوات.","آمل أن يستخدم أبنائي الأسهم التي أتركها لمساعدة من يحتاجون إليها حقًا."],"hi":["निवेशक","मैं थोड़ा और पैसा बचाकर कुछ और शेयर खरीदना चाहता हूँ।","मैं ऐसी कंपनी ढूँढना चाहता हूँ जिसके शेयर दस साल बाद भी रखना चाहूँ।","उम्मीद है कि मेरे बच्चे मेरे छोड़े शेयरों से उन लोगों की मदद करेंगे जिन्हें सचमुच ज़रूरत है।"],"id":["Investor","Aku ingin menabung sedikit lagi dan membeli beberapa lembar saham lagi.","Aku ingin menemukan perusahaan yang sahamnya masih ingin kumiliki sepuluh tahun lagi.","Semoga anak-anakku memakai saham yang kutinggalkan untuk membantu orang yang benar-benar membutuhkan."],"tr":["Yatırımcı","Biraz daha para biriktirip birkaç hisse daha almak istiyorum.","On yıl sonra da hisselerini elimde tutmak isteyeceğim bir şirket bulmak istiyorum.","Umarım çocuklarım bıraktığım hisseleri gerçekten ihtiyacı olan insanlara yardım etmek için kullanır."],"vi":["Nhà đầu tư","Tôi muốn dành dụm thêm một chút để mua thêm vài cổ phiếu.","Tôi muốn tìm một công ty mà mười năm nữa tôi vẫn muốn nắm giữ cổ phiếu.","Tôi mong các con dùng số cổ phiếu tôi để lại để giúp những người thực sự cần."],"th":["นักลงทุน","อยากเก็บเงินเพิ่มอีกหน่อยแล้วซื้อหุ้นอีกสักสองสามหุ้น","อยากเจอบริษัทที่อีกสิบปีฉันก็ยังอยากถือหุ้นอยู่","หวังว่าลูก ๆ จะใช้หุ้นที่ฉันทิ้งไว้ช่วยคนที่ต้องการความช่วยเหลือจริง ๆ"]})){
   const words=I18N[locale].words,source=HISTORICAL_PROFILES[BUFFETT_ID][3];
   words['投资家']=title;
