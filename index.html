@@ -384,6 +384,15 @@ h1 .number{background:linear-gradient(100deg,#9a6a22,#d9a94e 40%,#b98432 62%,#8a
 .tier-filter .rarity{font-size:11.5px;padding:.55em 1em;border-radius:99px;box-shadow:0 2px 5px #0000002e,inset 0 1px 0 #ffffff80;transition:opacity .2s,transform .2s var(--ease)}
 .tier-filter.active .rarity:not([aria-pressed=true]){opacity:.45}
 .tier-filter .rarity[aria-pressed=true]{transform:scale(1.1);box-shadow:0 0 0 2px #fff,0 0 0 4px #221b25}
+/* ---- binder: job filter ---- */
+.binder .role-title{margin:0 0 8px;font-size:10.5px;font-weight:400;letter-spacing:.16em;color:var(--dim)}
+.role-filter{display:flex;gap:7px;margin:0 0 16px;padding:1px 18px 4px 1px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 26px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 26px),transparent)}
+.role-filter::-webkit-scrollbar{display:none}
+.role-filter button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:27px;padding:0 12px;border-radius:14px;border:1px solid #221b2514;background:#fff;color:var(--dim);font-size:11.5px;letter-spacing:.06em;box-shadow:0 1px 3px #0000000f;transition:background .25s,color .25s,border-color .25s}
+.role-filter button b{font-size:10px;font-weight:750;color:#8a7a86;font-variant-numeric:tabular-nums}
+.role-filter button[aria-pressed=true]{background:#221b25;border-color:#221b25;color:#fff}
+.role-filter button[aria-pressed=true] b{color:#ffffffa8}
+.binder-meta .binder-job{font-size:10px;letter-spacing:.06em;color:#6d5f6b}
 .empty{border-color:#221b2530;color:var(--dim)}
 .more{background:#fff;border-color:#221b2514;color:#3a3140;box-shadow:0 2px 6px #00000014}
 dialog{color:var(--ink);background:linear-gradient(180deg,#fff,#f6f3ec);border-color:#221b2514;box-shadow:0 30px 70px #0007,inset 0 1px 0 #fff}
@@ -1327,6 +1336,8 @@ html.tab-layout #frame>main>section:not(#homeView){flex-shrink:0;padding-top:12p
     <h2 id="binderTitle">图鉴</h2><p id="binderCount"></p>
     <div class="binder-tabs"><button id="allTab" aria-pressed="true">全部</button><button id="favoritesTab" aria-pressed="false">已收藏</button></div>
     <div class="tier-filter" id="tierFilter"></div>
+    <p class="role-title" id="roleTitle" hidden>职业分类</p>
+    <div class="role-filter" id="roleFilter" role="group" aria-label="职业分类" hidden></div>
     <div id="binderList" class="binder-list"></div>
     <nav class="pager" id="binderPager" hidden aria-label="翻页"></nav>
   </section>
@@ -11853,13 +11864,22 @@ function cardGrade({tier,score},key=''){
 const serial=p=>`<span class="serial">NO. ${String(p.id).padStart(11,'0')}</span>`;
 const views={home:byId('homeView'),result:byId('resultView'),binder:byId('binderView'),market:byId('marketView'),trophy:byId('trophyView')};
 const stage=byId('stage'),pouch=byId('pouch'),card=byId('personCard'),cardStage=byId('cardStage'),dialog=byId('dialog'),packWrap=byId('packWrap');
-let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderPage=0,returnFocus=null;
+let screen='home',viewed=null,resultSource='home',binderReturn=null,opening=false,binderFilter=false,binderTier=null,binderRole=null,binderPage=0,returnFocus=null;
 const BINDER_PAGE=20;
 const tierFilter=byId('tierFilter'),tierOfKey=new Map();
 tierFilter.innerHTML=RARITIES.map((rarity,tier)=>`<button type="button" class="rarity ${rarity.key}" data-tier="${tier}" aria-pressed="false">${rarity.key}</button>`).join('');
 function keyTier(key){
   if(!tierOfKey.has(key))tierOfKey.set(key,loadCollectedPerson(key).tier);
   return tierOfKey.get(key);
+}
+const roleOfKey=new Map();
+function keyRole(key){
+  if(!roleOfKey.has(key)){
+    let role='';
+    try{role=loadCollectedPerson(key).role||'';}catch(e){role='';}
+    roleOfKey.set(key,role);
+  }
+  return roleOfKey.get(key);
 }
 const savedPending=()=>save.pending?applyWish(loadPerson(save.pending.cards[0]),save.pending.wishId):null;
 let pending=savedPending(),revealQueue=[],revealTotal=1;
@@ -12577,6 +12597,22 @@ function finishPack(){
 function updateBinderCount(){
   byId('binderCount').textContent=`已收录 ${number(save.keys.length)} 张卡 · ${number(save.favorites.length)} 张已收藏`;
 }
+function binderRoleCounts(keys){
+  const counts=new Map();
+  for(const key of keys){const role=keyRole(key);counts.set(role,(counts.get(role)||0)+1);}
+  return counts;
+}
+function renderRoleFilter(baseKeys){
+  const holder=byId('roleFilter'),title=byId('roleTitle');
+  const counts=binderRoleCounts(baseKeys);
+  if(binderRole!==null&&!counts.has(binderRole))binderRole=null;
+  const roles=[...counts.keys()].filter(Boolean).sort((a,b)=>counts.get(b)-counts.get(a)||(a<b?-1:a>b?1:0));
+  const on=roles.length>1;
+  title.hidden=!on;holder.hidden=!on;
+  if(!on){holder.innerHTML='';binderRole=null;return;}
+  holder.innerHTML=`<button type="button" data-role="*" aria-pressed="${binderRole===null}">${safe(tr('全部'))}<b>${number(baseKeys.length)}</b></button>`+
+    roles.map(role=>`<button type="button" data-role="${safe(role)}" aria-pressed="${role===binderRole}">${safe(role)}<b>${number(counts.get(role))}</b></button>`).join('');
+}
 function renderBinder(){
   const list=byId('binderList');
   const favored=new Set(save.favorites);
@@ -12584,6 +12620,8 @@ function renderBinder(){
   if(binderTier!==null)keys=keys.filter(key=>keyTier(key)===binderTier);
   tierFilter.classList.toggle('active',binderTier!==null);
   tierFilter.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.tier)===binderTier)));
+  renderRoleFilter(keys);
+  if(binderRole!==null)keys=keys.filter(key=>keyRole(key)===binderRole);
   byId('allTab').setAttribute('aria-pressed',String(!binderFilter));
   byId('favoritesTab').setAttribute('aria-pressed',String(binderFilter));
   updateBinderCount();
@@ -12601,7 +12639,7 @@ function renderBinder(){
     return `<article class="binder-card rarity-frame ${RARITIES[p.tier].key}" style="--i:${Math.min(i,12)}">
       <button type="button" class="binder-open" data-person="${key}">
         <span class="thumb"><canvas width="336" height="176" aria-hidden="true"></canvas></span>
-        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong><small>${safe(p.place)} · ${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</small></span>
+        <span class="binder-meta"><strong>${safe(nameOf(p))}</strong>${p.role?`<small class="binder-job">${safe(p.role)}</small>`:''}<small>${safe(p.place)} · ${Math.floor(p.age/12)||p.age}${p.age>=12?'岁':'个月'}</small></span>
       </button>
       <div class="portrait-meta binder-portrait-meta">${serial(p)}${cardGrade(p,key)}</div>
       <button type="button" class="binder-favorite favorite" data-favorite="${key}" aria-pressed="${active}" aria-label="${label}" title="${label}">${icon('heart')}</button>
@@ -12787,6 +12825,19 @@ tierFilter.addEventListener('click',event=>{
   sfx('tick');binderTier=binderTier===tier?null:tier;binderPage=0;renderBinder();
 });
 byId('binderPager').addEventListener('click',event=>{const b=event.target.closest('[data-page]');if(!b||b.disabled)return;sfx('tick');binderPage+=Number(b.dataset.page);renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;});
+byId('roleFilter').addEventListener('click',event=>{
+  const button=event.target.closest('[data-role]');
+  if(!button)return;
+  const role=button.dataset.role;
+  sfx('tick');binderRole=role==='*'?null:(binderRole===role?null:role);
+  binderPage=0;renderBinder();mainViewport.scrollTop=0;tabScroll.binder=0;
+});
+byId('roleFilter').addEventListener('wheel',event=>{
+  const strip=event.currentTarget;
+  if(Math.abs(event.deltaY)<=Math.abs(event.deltaX)||strip.scrollWidth<=strip.clientWidth)return;
+  strip.scrollLeft+=event.deltaY;
+  event.preventDefault();
+},{passive:false});
 byId('binderList').addEventListener('click',event=>{
   const favorite=event.target.closest('[data-favorite]');
   if(favorite){
@@ -14079,6 +14130,8 @@ function fitDock(){
 document.addEventListener('langchange',()=>requestAnimationFrame(fitDock));
 addEventListener('resize',fitDock);
 for(const [code,label] of Object.entries({en:'Home',ja:'ホーム',ko:'홈',es:'Inicio',pt:'Início',fr:'Accueil',de:'Start',it:'Home',ru:'Главная',ar:'الرئيسية',hi:'होम',id:'Beranda',tr:'Ana sayfa',vi:'Trang chủ',th:'หน้าหลัก'}))I18N[code].words['主页']=label;
+// words for the collection's job filter
+for(const [code,label] of Object.entries({en:'Jobs',ja:'職業分類',ko:'직업 분류',es:'Oficios',pt:'Profissões',fr:'Métiers',de:'Berufe',it:'Mestieri',ru:'Профессии',ar:'المهن',hi:'पेशे',id:'Profesi',tr:'Meslekler',vi:'Nghề nghiệp',th:'อาชีพ'}))I18N[code].words['职业分类']=label;
 for(const [locale,[title,...wishes]] of Object.entries({"en":["Investor","I want to save a little more and buy a few more shares.","I want to find a company I’d still be happy to own in ten years.","I hope my children use the shares I leave behind to help people who truly need it."],"zh-Hant":["投資家","想再攢一點錢，多買幾股。","想找到一家過十年我還願意持有的公司。","希望孩子們把我留下的股票，用在真正需要的人身上。"],"ja":["投資家","もう少しお金を貯めて、株をあと何株か買いたい。","十年後も持ち続けたいと思える会社を見つけたい。","私が残す株を、子どもたちが本当に必要としている人のために役立ててほしい。"],"ko":["투자자","돈을 조금 더 모아 주식을 몇 주 더 사고 싶다.","10년 뒤에도 계속 보유하고 싶은 회사를 찾고 싶다.","내가 남긴 주식을 아이들이 정말 도움이 필요한 사람들을 위해 써 주면 좋겠다."],"es":["Inversor","Quiero ahorrar un poco más y comprar unas cuantas acciones más.","Quiero encontrar una empresa cuyas acciones aún quiera conservar dentro de diez años.","Espero que mis hijos usen las acciones que les dejo para ayudar a quienes de verdad lo necesitan."],"pt":["Investidor","Quero poupar um pouco mais e comprar mais algumas ações.","Quero encontrar uma empresa cujas ações eu ainda queira manter daqui a dez anos.","Espero que meus filhos usem as ações que deixo para ajudar quem realmente precisa."],"fr":["Investisseur","Je veux économiser un peu plus pour acheter quelques actions de plus.","Je veux trouver une entreprise dont je voudrais encore garder les actions dans dix ans.","J’espère que mes enfants utiliseront les actions que je laisse pour aider ceux qui en ont vraiment besoin."],"de":["Investor","Ich möchte noch etwas sparen und ein paar weitere Aktien kaufen.","Ich möchte ein Unternehmen finden, dessen Aktien ich auch in zehn Jahren noch halten will.","Ich hoffe, meine Kinder nutzen die Aktien, die ich hinterlasse, um Menschen zu helfen, die es wirklich brauchen."],"it":["Investitore","Voglio risparmiare un po’ di più e comprare qualche altra azione.","Voglio trovare un’azienda di cui vorrei ancora possedere le azioni tra dieci anni.","Spero che i miei figli usino le azioni che lascio per aiutare chi ne ha davvero bisogno."],"ru":["Инвестор","Хочу накопить ещё немного и купить ещё несколько акций.","Хочу найти компанию, акциями которой буду рад владеть и через десять лет.","Надеюсь, дети используют оставленные мной акции, чтобы помочь тем, кто действительно в этом нуждается."],"ar":["مستثمر","أريد أن أدّخر المزيد قليلًا وأشتري بضعة أسهم أخرى.","أريد أن أجد شركة يسعدني الاحتفاظ بأسهمها بعد عشر سنوات.","آمل أن يستخدم أبنائي الأسهم التي أتركها لمساعدة من يحتاجون إليها حقًا."],"hi":["निवेशक","मैं थोड़ा और पैसा बचाकर कुछ और शेयर खरीदना चाहता हूँ।","मैं ऐसी कंपनी ढूँढना चाहता हूँ जिसके शेयर दस साल बाद भी रखना चाहूँ।","उम्मीद है कि मेरे बच्चे मेरे छोड़े शेयरों से उन लोगों की मदद करेंगे जिन्हें सचमुच ज़रूरत है।"],"id":["Investor","Aku ingin menabung sedikit lagi dan membeli beberapa lembar saham lagi.","Aku ingin menemukan perusahaan yang sahamnya masih ingin kumiliki sepuluh tahun lagi.","Semoga anak-anakku memakai saham yang kutinggalkan untuk membantu orang yang benar-benar membutuhkan."],"tr":["Yatırımcı","Biraz daha para biriktirip birkaç hisse daha almak istiyorum.","On yıl sonra da hisselerini elimde tutmak isteyeceğim bir şirket bulmak istiyorum.","Umarım çocuklarım bıraktığım hisseleri gerçekten ihtiyacı olan insanlara yardım etmek için kullanır."],"vi":["Nhà đầu tư","Tôi muốn dành dụm thêm một chút để mua thêm vài cổ phiếu.","Tôi muốn tìm một công ty mà mười năm nữa tôi vẫn muốn nắm giữ cổ phiếu.","Tôi mong các con dùng số cổ phiếu tôi để lại để giúp những người thực sự cần."],"th":["นักลงทุน","อยากเก็บเงินเพิ่มอีกหน่อยแล้วซื้อหุ้นอีกสักสองสามหุ้น","อยากเจอบริษัทที่อีกสิบปีฉันก็ยังอยากถือหุ้นอยู่","หวังว่าลูก ๆ จะใช้หุ้นที่ฉันทิ้งไว้ช่วยคนที่ต้องการความช่วยเหลือจริง ๆ"]})){
   const words=I18N[locale].words,source=HISTORICAL_PROFILES[BUFFETT_ID][3];
   words['投资家']=title;
